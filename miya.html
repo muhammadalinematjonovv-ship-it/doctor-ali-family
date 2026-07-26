@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctor Ali Family — Miya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0A0A;
+    --ink:#DCDCE2;
+    --ink-dim:#8F8F98;
+    --sage:#E5C97B;
+    --gold:#D4AF37;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:'Manrope',system-ui,sans-serif;
+    background:
+      radial-gradient(1100px 550px at 85% -10%, rgba(212,175,55,.07), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(212,175,55,.05), transparent 55%),
+      linear-gradient(180deg,#0C0C0C,#070707);
+    color:var(--ink);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  canvas{display:block;position:fixed;inset:0;cursor:grab}
+  canvas.dragging{cursor:grabbing}
+  .hud{
+    position:fixed;top:0;left:0;right:0;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 22px;z-index:10;pointer-events:none;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:linear-gradient(135deg,var(--sage),var(--gold));
+    box-shadow:0 0 12px rgba(212,175,55,.7);
+  }
+  .brand span{
+    font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--gold);
+  }
+  .title{
+    position:fixed;left:0;right:0;bottom:34px;z-index:10;
+    text-align:center;pointer-events:none;
+  }
+  .title h1{
+    font-family:'Fraunces',serif;font-weight:600;
+    font-size:clamp(22px,4vw,34px);line-height:1.2;
+    background:linear-gradient(90deg,var(--sage),var(--gold),var(--sage));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .title p{
+    margin-top:8px;color:var(--ink-dim);font-size:14px;letter-spacing:.04em;
+  }
+  .hint{
+    position:fixed;top:60px;left:0;right:0;text-align:center;z-index:10;
+    color:var(--ink-dim);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    opacity:.8;pointer-events:none;transition:opacity 1s;
+  }
+  .hint.hide{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="brand"><div class="dot"></div><span>Doctor Ali Family</span></div>
+</div>
+<div class="hint" id="hint">Sichqoncha bilan aylantiring · Ustiga borsangiz neyronlar uyg'onadi</div>
+<div class="title">
+  <h1>Sog'lom miya — sog'lom hayot</h1>
+  <p>86 milliard neyron siz uchun ishlayapti</p>
+</div>
+<script>
+(function(){
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
+
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // deterministik random (har safar bir xil chiroyli shakl)
+  let seed = 20260726;
+  function rnd(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+  function gauss(){ return (rnd()+rnd()+rnd()+rnd()-2)/2; }
+
+  // ---------- miya nuqta-buluti ----------
+  const pts = [];
+  const N_CORTEX = 2600, N_CEREB = 500, N_STEM = 90;
+
+  // po'stloq burmalari (cortical folds)
+  function wrinkle(x,y,z){
+    return 1
+      + 0.055*Math.sin(x*6.2 + z*4.1)*Math.sin(y*5.3 - z*3.7)
+      + 0.035*Math.sin(x*11 - y*7)*Math.sin(z*9 + x*3);
+  }
+
+  for(let i=0;i<N_CORTEX;i++){
+    // ellipsoid sirtidan tasodifiy nuqta
+    let vx=gauss(), vy=gauss(), vz=gauss();
+    const L = Math.hypot(vx,vy,vz) || 1;
+    vx/=L; vy/=L; vz/=L;
+    // ellipsoid radiuslari: eni, bo'yi, uzunligi (old-orqa)
+    let x = vx*1.05, y = vy*0.82, z = vz*1.35;
+    // pastini tekislash
+    if(y < -0.45) y = -0.45 - (y+0.45)*0.35;
+    // peshona (old) biroz torroq
+    if(z > 0.6) { x *= 1 - (z-0.6)*0.22; y *= 1 - (z-0.6)*0.12; }
+    // orqa-past qismini serebellumga joy uchun kesish
+    if(z < -0.55 && y < -0.05){ i--; continue; }
+    const w = wrinkle(x,y,z);
+    x*=w; y*=w; z*=w;
+    // ikki yarim shar orasidagi tirqish
+    x += Math.sign(x)*0.07;
+    pts.push({x, y: y+0.08, z, r: 0.9+rnd()*1.1, part:0, a:0});
+  }
+
+  // serebellum (miyacha) — mayda burmali kichik blob
+  for(let i=0;i<N_CEREB;i++){
+    let vx=gauss(), vy=gauss(), vz=gauss();
+    const L = Math.hypot(vx,vy,vz) || 1;
+    vx/=L; vy/=L; vz/=L;
+    const w = 1 + 0.07*Math.sin(vx*16)*Math.sin(vy*14+vz*10);
+    const x = vx*0.52*w, y = vy*0.30*w - 0.52, z = vz*0.42*w - 0.95;
+    pts.push({x, y, z, r: 0.7+rnd()*0.8, part:1, a:0});
+  }
+
+  // miya poyasi (brain stem)
+  for(let i=0;i<N_STEM;i++){
+    const t = rnd();
+    const ang = rnd()*Math.PI*2;
+    const rad = 0.13*(1-t*0.35);
+    pts.push({
+      x: Math.cos(ang)*rad,
+      y: -0.45 - t*0.55,
+      z: -0.55 - t*0.25 + Math.sin(ang)*rad,
+      r: 0.7+rnd()*0.6, part:2, a:0
+    });
+  }
+
+  // ---------- sinaps tarmog'i (qo'shnilar) ----------
+  // har bir neyron uchun bir nechta yaqin qo'shni topamiz
+  const links = [];
+  const neigh = pts.map(()=>[]);
+  const CELL = 0.35, grid = new Map();
+  const key = p => (Math.floor(p.x/CELL)) + ',' + (Math.floor(p.y/CELL)) + ',' + (Math.floor(p.z/CELL));
+  pts.forEach((p,i)=>{
+    const k = key(p);
+    if(!grid.has(k)) grid.set(k,[]);
+    grid.get(k).push(i);
+  });
+  pts.forEach((p,i)=>{
+    if(rnd() > 0.55) return; // hammasi emas — tarmoq siyrak bo'lsin
+    const cand = [];
+    const cx=Math.floor(p.x/CELL), cy=Math.floor(p.y/CELL), cz=Math.floor(p.z/CELL);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+      const arr = grid.get((cx+dx)+','+(cy+dy)+','+(cz+dz));
+      if(arr) for(const j of arr){
+        if(j===i) continue;
+        const q = pts[j];
+        const d = (p.x-q.x)**2 + (p.y-q.y)**2 + (p.z-q.z)**2;
+        if(d < 0.05) cand.push([d,j]);
+      }
+    }
+    cand.sort((a,b)=>a[0]-b[0]);
+    for(let k2=0;k2<Math.min(3,cand.length);k2++){
+      const j = cand[k2][1];
+      neigh[i].push(j); neigh[j].push(i);
+      if(i<j) links.push([i,j,0]); else links.push([j,i,0]);
+    }
+  });
+
+  // ---------- impulslar (signal otilishi) ----------
+  const pulses = []; // {i, hop, t}
+  function fire(idx, hops){
+    pts[idx].a = 1;
+    if(hops<=0) return;
+    for(const j of neigh[idx]){
+      if(pts[j].a < 0.5 && Math.random() < 0.7){
+        pulses.push({from:idx, to:j, t:0, hops:hops-1});
+      }
+    }
+  }
+  setInterval(()=>{
+    const idx = Math.floor(Math.random()*pts.length);
+    fire(idx, 3);
+  }, 420);
+
+  // ---------- boshqaruv ----------
+  let rotY = 0.6, rotX = -0.12, velY = 0.0035, dragging = false, lx=0, ly=0;
+  let mouseX = -1e4, mouseY = -1e4;
+  const hint = document.getElementById('hint');
+  let hinted = false;
+
+  function down(x,y){ dragging=true; lx=x; ly=y; canvas.classList.add('dragging');
+    if(!hinted){ hinted=true; setTimeout(()=>hint.classList.add('hide'), 1500); } }
+  function move(x,y){
+    mouseX=x; mouseY=y;
+    if(!dragging) return;
+    rotY += (x-lx)*0.005; rotX += (y-ly)*0.004;
+    rotX = Math.max(-1.2, Math.min(1.2, rotX));
+    velY = (x-lx)*0.0006;
+    lx=x; ly=y;
+  }
+  function up(){ dragging=false; canvas.classList.remove('dragging'); }
+
+  canvas.addEventListener('mousedown', e=>down(e.clientX,e.clientY));
+  window.addEventListener('mousemove', e=>move(e.clientX,e.clientY));
+  window.addEventListener('mouseup', up);
+  canvas.addEventListener('touchstart', e=>{ const t=e.touches[0]; down(t.clientX,t.clientY); }, {passive:true});
+  canvas.addEventListener('touchmove', e=>{ const t=e.touches[0]; move(t.clientX,t.clientY); }, {passive:true});
+  canvas.addEventListener('touchend', up);
+
+  // ---------- render ----------
+  const proj = new Array(pts.length);
+  let time = 0;
+
+  function frame(){
+    requestAnimationFrame(frame);
+    time += 0.016;
+    if(!dragging){ rotY += velY; velY += (0.0035 - velY)*0.01; rotX += (-0.12-rotX)*0.005; }
+
+    ctx.clearRect(0,0,W,H);
+
+    const scale = Math.min(W,H) * 0.30;
+    const cxs = W/2, cys = H/2 - 14;
+    const cy_ = Math.cos(rotY), sy_ = Math.sin(rotY);
+    const cx_ = Math.cos(rotX), sx_ = Math.sin(rotX);
+
+    // nafas olish effekti
+    const breath = 1 + 0.012*Math.sin(time*1.4);
+
+    for(let i=0;i<pts.length;i++){
+      const p = pts[i];
+      let x = p.x*breath, y = p.y*breath, z = p.z*breath;
+      // Y o'qi bo'ylab aylanish
+      let x1 = x*cy_ + z*sy_, z1 = -x*sy_ + z*cy_;
+      // X o'qi bo'ylab
+      let y1 = y*cx_ - z1*sx_, z2 = y*sx_ + z1*cx_;
+      const persp = 3.6 / (3.6 - z2);
+      const sxp = cxs + x1*scale*persp;
+      const syp = cys - y1*scale*persp;
+      proj[i] = {x:sxp, y:syp, z:z2, s:persp};
+
+      // sichqoncha yaqinidagi neyronlar uyg'onadi
+      const dm = (sxp-mouseX)**2 + (syp-mouseY)**2;
+      if(dm < 2200) p.a = Math.max(p.a, 1 - dm/2200);
+      p.a *= 0.955; // so'nish
+    }
+
+    // impulslarni yangilash
+    for(let i=pulses.length-1;i>=0;i--){
+      const pu = pulses[i];
+      pu.t += 0.045;
+      if(pu.t>=1){
+        fire(pu.to, pu.hops);
+        pulses.splice(i,1);
+      }
+    }
+
+    // --- bog'lanish chiziqlari (faol atrofida) ---
+    ctx.lineWidth = 0.6;
+    for(const [i,j] of links){
+      const a = Math.max(pts[i].a, pts[j].a);
+      if(a < 0.06) continue;
+      const P = proj[i], Q = proj[j];
+      const depth = (P.z+Q.z)/2;
+      const alpha = a * 0.55 * (0.45 + 0.55*(depth+1.6)/3.2);
+      ctx.strokeStyle = `rgba(229,201,123,${alpha})`;
+      ctx.beginPath(); ctx.moveTo(P.x,P.y); ctx.lineTo(Q.x,Q.y); ctx.stroke();
+    }
+
+    // --- uchayotgan impuls uchqunlari ---
+    for(const pu of pulses){
+      const P = proj[pu.from], Q = proj[pu.to];
+      const x = P.x + (Q.x-P.x)*pu.t, y = P.y + (Q.y-P.y)*pu.t;
+      ctx.fillStyle = 'rgba(255,235,180,0.9)';
+      ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.283); ctx.fill();
+    }
+
+    // --- neyronlar (chuqurlik bo'yicha saralab) ---
+    const order = proj.map((p,i)=>i).sort((a,b)=>proj[a].z-proj[b].z);
+    for(const i of order){
+      const p = pts[i], P = proj[i];
+      const depth = (P.z+1.6)/3.2; // 0..1
+      const a = p.a;
+      const base = p.part===1 ? 0.5 : p.part===2 ? 0.45 : 0.55;
+      const alpha = (0.10 + depth*base) + a*0.6;
+      const size = p.r * P.s * (0.9 + depth*0.5) * (1 + a*1.6);
+
+      if(a > 0.25){
+        // yonayotgan neyron atrofida nur
+        const g = ctx.createRadialGradient(P.x,P.y,0,P.x,P.y,size*5);
+        g.addColorStop(0, `rgba(212,175,55,${0.35*a})`);
+        g.addColorStop(1, 'rgba(212,175,55,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(P.x,P.y,size*5,0,6.283); ctx.fill();
+        ctx.fillStyle = `rgba(255,241,200,${Math.min(1,alpha)})`;
+      } else {
+        ctx.fillStyle = `rgba(${212},${175+Math.round(depth*30)},${55+Math.round(depth*60)},${Math.min(1,alpha)})`;
+      }
+      ctx.beginPath(); ctx.arc(P.x,P.y,size,0,6.283); ctx.fill();
+    }
+  }
+  frame();
+
+  // boshlanishida bitta chiroyli "to'lqin"
+  setTimeout(()=>{ fire(Math.floor(pts.length/2), 5); }, 600);
+})();
+</script>
+</body>
+</html>
